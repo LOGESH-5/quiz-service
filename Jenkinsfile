@@ -1,16 +1,37 @@
 pipeline {
   agent any
+
   environment {
-    REGISTRY = "docker.io"
-    IMAGE = "quiz-service"
-    DOCKERHUB_CREDS = credentials('dockerhub-creds')
-    DOCKERHUB_USER = "${DOCKERHUB_CREDS_USR}"
-    DOCKERHUB_PASS = "${DOCKERHUB_CREDS_PSW}"
+    IMAGE = "quiz-service"                     // service name
+    DOCKERHUB_REPO = "lokii7"  // 🔹 replace with your DockerHub username
   }
+
   stages {
-    stage('Checkout') { steps { checkout scm } }
-    stage('Build') { steps { sh 'docker build -t $DOCKERHUB_USER/quiz-service:latest .' } }
-    stage('Login') { steps { sh 'echo $DOCKERHUB_PASS | docker login -u $DOCKERHUB_USER --password-stdin' } }
-    stage('Push') { steps { sh 'docker push $DOCKERHUB_USER/quiz-service:latest' } }
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Build Docker image') {
+      steps {
+        sh "docker build -t ${IMAGE}:latest ."
+      }
+    }
+
+    stage('Push to DockerHub') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                          usernameVariable: 'DH_USER',
+                                          passwordVariable: 'DH_PASS')]) {
+          sh '''
+            echo $DH_PASS | docker login -u $DH_USER --password-stdin
+            docker tag ${IMAGE}:latest ${DOCKERHUB_REPO}/${IMAGE}:latest
+            docker push ${DOCKERHUB_REPO}/${IMAGE}:latest
+          '''
+        }
+      }
+    }
   }
 }
+
